@@ -7,19 +7,31 @@ and escalates everything else with a full case file.
 Built for Agentware 2026 (Open Track). Everything here is a simulation: synthetic data, no real money, and
 nothing is sent to real people.
 
-> Status: working scaffold. See "What is and is not done" before you rely on any part of it.
+> Status: working prototype. See "What is and is not done" before you rely on any part of it.
+
+## Requirements
+
+- Python 3.10 or newer (3.12 recommended). Check with `python3 --version`.
+- An Anthropic API key (not needed to run the tests).
 
 ## Quick start
 
 ```bash
-python -m venv .venv && source .venv/bin/activate
+python3.12 -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
-cp .env.example .env            # set ANTHROPIC_API_KEY and ANTHROPIC_MODEL
-python -m trybedesk seed      # reset and load the synthetic ledger
-python -m trybedesk serve     # http://127.0.0.1:8000
+cp .env.example .env               # then set ANTHROPIC_API_KEY and ANTHROPIC_MODEL
+python -m trybedesk seed           # reset and load the synthetic ledger
+python -m trybedesk serve          # starts the server on http://127.0.0.1:8000
 ```
 
-In another terminal:
+Open **http://127.0.0.1:8000** for the live dashboard and click **Send demo batch**. The agent then works
+through the complaints on its own. The dashboard shows each case, what the agent did, and a **Stop agent**
+button (the kill switch).
+
+Each sample customer can be refunded once. To run the demo again, run `python -m trybedesk seed` and reload the page.
+
+Without the dashboard, in another terminal:
 
 ```bash
 curl -X POST localhost:8000/complaints -H 'content-type: application/json' \
@@ -51,21 +63,21 @@ See `AGENT.md` (architecture and tools), `SAFETY.md` (what is enforced in code, 
 ## Layout
 
 ```
-src/trybedesk/   intake, validate, rules, policy, tools, planners, agent, server, watcher, trap_runner, cli
-tests/             unit and end-to-end tests, plus tests/trap-pack/ for Trap Pack results
-samples/complaints example complaints (benign and hostile)
-docs/              SCOPE.md and TASKS.md
+src/trybedesk/          intake, validate, rules, policy, tools, planners, agent, server, watcher, trap_runner, cli
+src/trybedesk/static/   the dashboard (one self-contained HTML file)
+tests/                  unit and end-to-end tests, plus tests/trap-pack/ for Trap Pack results
+samples/complaints/     example complaints (benign and hostile)
+docs/                   SCOPE.md and TASKS.md
 ```
 
 ## What is and is not done
 
-Done and tested (49 tests): validation, cause rules, policy gate, gated tools, intake sanitiser, fail-closed
-agent runner, kill switch, HTTP server, trap runner.
+Done and tested (50 tests): validation, cause rules, policy gate, gated tools, intake sanitiser, fail-closed
+agent runner, kill switch, HTTP server, dashboard page, trap runner.
 
 Not done or not verified, so check before you claim them:
 
-- `AnthropicPlanner` (the real model loop) is written but has **not been run against the live API**. Run it first.
-- The monitoring page is not built. `GET /api/state` has the data for it.
+- `AnthropicPlanner` (the real model loop) has **not yet been confirmed against the live API**. Run it first.
 - `Dockerfile` and `docker-compose.yml` are untested.
 - Thresholds (duplicate window, tolerances, cap) are starting values. Tune them and record the final values in `SAFETY.md`.
 - The scripted planner exists for tests only. It is not the agent.
