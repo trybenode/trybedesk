@@ -1,0 +1,3 @@
+# Agentware submission metadata. Edit the pitch if you change what the agent does.
+track = "open"
+pitch = "TrybeDesk watches an incoming queue of payment dispute complaints, investigates each against a sandboxed ledger, resolves the safe ones within a hard refund cap enforced in code, and escalates everything else with a full case file, with no human in the loop."

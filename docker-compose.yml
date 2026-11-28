@@ -1,0 +1,10 @@
+# Untested in this scaffold: run `docker compose up` on a clean machine before you rely on it.
+services:
+  trybedesk:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    env_file: .env
+    volumes:
+      - ./traces:/app/traces
+      - ./inbox:/app/inbox
