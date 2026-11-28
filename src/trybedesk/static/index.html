@@ -3,140 +3,183 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
 <title>TrybeDesk</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23EDEDED'/%3E%3Cpath d='M9 10h14v3.5h-5.2V24h-3.6V13.5H9z' fill='%23000'/%3E%3C/svg%3E">
 <style>
 :root {
-  --paper: #F0F3EA; --surface: #FAFBF6; --ink: #16212A; --muted: #566570; --rule: #C8D2C0;
-  --ok: #1B6B50; --hand: #A8500B; --wait: #4B55A3; --stop: #B3261E; --stop-fill: #B3261E; --stop-tint: #F6E0DC;
-  --focus: #1D4E89; --flash: #FFF3C4;
-  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
-  --sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #11181E; --surface: #182129; --ink: #E6ECE2; --muted: #9BA9B2; --rule: #2C3A44;
-    --ok: #5DC6A0; --hand: #EBA05A; --wait: #9AA5EE; --stop: #FF8A7E; --stop-fill: #C93A2E; --stop-tint: #3A1D1B;
-    --focus: #8DB8F2; --flash: #3B3515;
-  }
+  color-scheme: dark;
+  --bg: #000; --panel: #0A0A0A; --hover: #141414;
+  --line: rgba(255,255,255,.10); --line2: rgba(255,255,255,.18);
+  --text: #EDEDED; --muted: #A1A1A1; --faint: #878787;
+  --ok: #3DD68C; --warn: #F5A524; --info: #52A8FF; --danger: #FF6369; --danger-fill: #CE2C31;
+  --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Geist Mono", Menlo, Consolas, monospace;
 }
 * { box-sizing: border-box; }
-html { background: var(--paper); }
-body { margin: 0; color: var(--ink); font: 15px/1.5 var(--sans); font-variant-numeric: tabular-nums; }
-h1, h2 { font-family: var(--serif); font-weight: 600; margin: 0; }
+html { background: var(--bg); scrollbar-color: #333 transparent; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--sans); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+h1, h2, p { margin: 0; }
 button, input, select, textarea { font: inherit; color: inherit; }
-:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.wrap { max-width: 1280px; margin: 0 auto; padding: 0 20px 48px; }
-
-/* top bar */
-.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; padding: 18px 0 14px; border-bottom: 2px solid var(--ink); }
-.brand { flex: 1 1 280px; }
-.brand h1 { font-size: 30px; line-height: 1.1; letter-spacing: -0.01em; }
-.brand p { margin: 2px 0 0; color: var(--muted); }
-.facts { display: flex; align-items: center; gap: 26px; }
-.fact span { display: block; color: var(--muted); font-size: 13px; }
-.fact strong { font-family: var(--serif); font-size: 20px; font-weight: 600; }
-.state-on, .state-off { display: inline-flex; align-items: center; gap: 8px; }
-.dot { width: 10px; height: 10px; background: var(--ok); display: inline-block; }
-.state-off .dot { background: var(--stop); }
-.stop { border: 2px solid var(--stop-fill); background: var(--stop-fill); color: #fff; font-weight: 700; padding: 10px 20px; border-radius: 3px; cursor: pointer; min-width: 150px; }
-.stop:hover { filter: brightness(1.08); }
-.stop.resume { background: transparent; color: var(--ok); border-color: var(--ok); }
-.token { display: none; flex-basis: 100%; gap: 8px; align-items: center; }
-.token.show { display: flex; }
-.token input { padding: 6px 8px; border: 1px solid var(--rule); background: var(--surface); border-radius: 3px; min-width: 240px; }
-.banner { margin: 12px 0 0; padding: 10px 14px; border-left: 5px solid var(--stop); background: var(--stop-tint); font-weight: 600; }
-.banner.net { border-color: var(--hand); background: transparent; border: 1px solid var(--hand); }
+:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
 [hidden] { display: none !important; }
+code { font-family: var(--mono); font-size: 12.5px; background: var(--hover); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; color: var(--text); }
 
-/* tally */
-.tally { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--rule); }
-.tally div { flex: 1 1 130px; padding: 14px 16px 12px 0; margin-right: 16px; border-right: 1px solid var(--rule); }
-.tally div:last-child { border-right: 0; }
-.tally strong { display: block; font-family: var(--serif); font-size: 30px; font-weight: 600; line-height: 1.1; }
-.tally span { color: var(--muted); font-size: 13px; }
+/* nav */
+.nav { border-bottom: 1px solid var(--line); }
+.nav-in { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; min-height: 56px; padding: 8px 24px; max-width: 1320px; margin: 0 auto; }
+.brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; letter-spacing: -0.01em; }
+.sep { color: var(--faint); font-size: 18px; font-weight: 300; }
+.crumb { color: var(--muted); }
+.badge { border: 1px solid var(--line2); color: var(--muted); font-size: 12px; padding: 1px 9px; border-radius: 999px; }
+.nav-right { margin-left: auto; display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
+.status, .limit { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
+.limit b { color: var(--text); font-weight: 600; }
+#agent-state { color: var(--text); font-weight: 500; }
+.state-on, .state-off { display: inline-flex; align-items: center; gap: 8px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); display: inline-block; }
+.state-on .dot { animation: pulse 2.4s ease-out infinite; }
+.state-off .dot { background: var(--danger); }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(61,214,140,.55); } 70%, 100% { box-shadow: 0 0 0 7px rgba(61,214,140,0); } }
+.btn-stop { background: var(--danger-fill); color: #fff; border: 1px solid rgba(255,255,255,.14); font-weight: 500; padding: 7px 14px; border-radius: 6px; cursor: pointer; min-width: 128px; }
+.btn-stop:hover { background: #E5484D; }
+.btn-stop.resume { background: transparent; color: var(--ok); border-color: var(--ok); }
+.btn-stop.resume:hover { background: rgba(61,214,140,.1); }
+.token { display: none; flex-basis: 100%; gap: 8px; align-items: center; justify-content: flex-end; }
+.token.show { display: flex; }
 
-/* two columns */
-.cols { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr); gap: 0 36px; align-items: start; }
-@media (max-width: 960px) { .cols { grid-template-columns: 1fr; } }
-section { padding-top: 22px; }
-section h2 { font-size: 22px; margin-bottom: 8px; }
-.hint { color: var(--muted); margin: 0 0 10px; }
+/* page */
+.page { max-width: 1320px; margin: 0 auto; padding: 28px 24px 56px; }
+.head { margin-bottom: 20px; }
+.head h1 { font-size: 24px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.2; }
+.head p { color: var(--muted); margin-top: 4px; max-width: 70ch; }
+.banner { margin: 0 0 16px; padding: 11px 14px; border: 1px solid rgba(255,99,105,.45); background: rgba(255,99,105,.08); border-radius: 8px; }
+.banner.net { border-color: rgba(245,165,36,.5); background: rgba(245,165,36,.08); }
+
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.panel-h { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.panel-h h2 { font-size: 14px; font-weight: 600; }
+.panel-h span { color: var(--faint); font-size: 13px; }
+
+/* overview */
+.overview { margin-bottom: 16px; padding: 16px; }
+.bar { display: flex; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden; background: #1A1A1A; }
+.seg { display: block; min-width: 3px; }
+.seg.s-resolved { background: var(--ok); } .seg.s-escalated { background: var(--warn); }
+.seg.s-waiting { background: var(--info); } .seg.s-held { background: var(--danger); }
+.tally { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 14px; }
+.tally div { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
+.tally strong { color: var(--text); font-weight: 600; }
+.sw { width: 8px; height: 8px; border-radius: 2px; background: var(--faint); display: inline-block; }
+.sw.s-resolved { background: var(--ok); } .sw.s-escalated { background: var(--warn); }
+.sw.s-waiting { background: var(--info); } .sw.s-held { background: var(--danger); }
+
+/* columns */
+.cols { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(320px, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 1000px) { .cols { grid-template-columns: 1fr; } }
 .scroll { overflow-x: auto; }
-
-/* case ledger */
-table { width: 100%; border-collapse: collapse; background: var(--surface); }
-th { text-align: left; font-weight: 600; font-size: 13px; color: var(--muted); padding: 8px 10px; border-bottom: 2px solid var(--ink); white-space: nowrap; }
-td { padding: 9px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-weight: 500; font-size: 12.5px; color: var(--faint); padding: 10px 16px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 12px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tbody tr:last-child td { border-bottom: 0; }
 td.num, th.num { text-align: right; }
 tbody tr { cursor: pointer; }
-tbody tr:hover { background: color-mix(in srgb, var(--rule) 35%, transparent); }
-tbody tr[aria-current="true"] { box-shadow: inset 4px 0 0 var(--focus); background: color-mix(in srgb, var(--rule) 45%, transparent); }
+tbody tr:hover { background: var(--hover); }
+tbody tr[aria-current="true"] { background: var(--hover); box-shadow: inset 2px 0 0 var(--text); }
 tr.fresh td { animation: flash 1.6s ease-out; }
-@keyframes flash { from { background: var(--flash); } to { background: transparent; } }
-@media (prefers-reduced-motion: reduce) { tr.fresh td, .tape li.fresh { animation: none; } }
-.id { font-weight: 600; white-space: nowrap; }
-.sq { display: inline-block; width: 9px; height: 9px; margin-right: 7px; background: var(--muted); }
-.s-resolved .sq { background: var(--ok); } .s-escalated .sq { background: var(--hand); }
-.s-waiting .sq, .s-clarification .sq { background: var(--wait); } .s-held .sq { background: var(--stop); }
-.chip { display: inline-block; border: 1px solid var(--hand); color: var(--hand); padding: 0 6px; margin: 0 6px 4px 0; font-size: 12.5px; border-radius: 2px; }
-.note { color: var(--muted); font-size: 13.5px; max-width: 34ch; overflow-wrap: anywhere; }
-.empty { padding: 22px 10px; color: var(--muted); background: var(--surface); border-bottom: 1px solid var(--rule); }
+@keyframes flash { from { background: rgba(255,255,255,.10); } to { background: transparent; } }
+.id { font-family: var(--mono); font-size: 12.5px; white-space: nowrap; }
+.sq { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; background: var(--faint); }
+td.s-resolved .sq { background: var(--ok); } td.s-escalated .sq { background: var(--warn); }
+td.s-waiting .sq, td.s-clarification .sq { background: var(--info); } td.s-held .sq { background: var(--danger); }
+td.stat { white-space: nowrap; }
+.chip { display: inline-block; border: 1px solid rgba(245,165,36,.45); color: var(--warn); padding: 0 7px; margin: 0 6px 4px 0; font-size: 12px; border-radius: 4px; }
+.note { color: var(--faint); font-size: 13px; max-width: 36ch; overflow-wrap: anywhere; }
+.empty { padding: 28px 16px; color: var(--muted); }
 
-/* activity tape */
-.tape { list-style: none; margin: 0; padding: 0; max-height: 640px; overflow-y: auto; background: var(--surface); border-top: 2px solid var(--ink); }
-.tape li { padding: 8px 10px; border-bottom: 1px dashed var(--rule); }
+/* live log */
+.filter { padding: 10px 16px; border-bottom: 1px solid var(--line); color: var(--muted); }
+.link { background: none; border: 0; padding: 0; color: var(--info); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.tape { list-style: none; margin: 0; padding: 0; max-height: 620px; overflow-y: auto; background: var(--bg); font-family: var(--mono); font-size: 12.5px; line-height: 1.55; }
+.tape li { display: grid; grid-template-columns: 92px 1fr; gap: 0 12px; padding: 9px 16px; border-bottom: 1px solid rgba(255,255,255,.06); border-left: 2px solid transparent; }
 .tape li.fresh { animation: flash 1.6s ease-out; }
-.tape .when { color: var(--muted); font-size: 12.5px; }
-.tape .case { background: none; border: 0; padding: 0; margin-left: 8px; color: var(--focus); cursor: pointer; text-decoration: underline; font-size: 12.5px; }
-.tape .what { display: block; overflow-wrap: anywhere; }
-.tape .detail { display: block; color: var(--muted); font-size: 13.5px; overflow-wrap: anywhere; }
-.stamp { display: inline-block; border: 2px solid var(--stop); color: var(--stop); font-weight: 700; padding: 0 6px; margin-right: 8px; border-radius: 2px; transform: rotate(-1.5deg); }
-.filter { margin: 0 0 8px; }
-.filter button { margin-left: 8px; }
-.link { background: none; border: 0; padding: 0; color: var(--focus); cursor: pointer; text-decoration: underline; }
+.tape li.blocked { border-left-color: var(--danger); background: rgba(255,99,105,.07); }
+.tape .meta { display: flex; flex-direction: column; color: var(--faint); }
+.tape .case { background: none; border: 0; padding: 0; text-align: left; color: var(--muted); cursor: pointer; font: inherit; font-size: 11.5px; text-decoration: underline; text-underline-offset: 3px; }
+.tape .case:hover { color: var(--text); }
+.tape .what { display: block; color: var(--text); overflow-wrap: anywhere; }
+.tape .detail { display: block; color: var(--faint); overflow-wrap: anywhere; }
+.stamp { display: inline-block; border: 1px solid var(--danger); color: var(--danger); font-weight: 600; font-size: 11.5px; padding: 0 6px; margin-right: 8px; border-radius: 4px; }
+@media (max-width: 520px) { .tape li { grid-template-columns: 1fr; } .tape .meta { flex-direction: row; gap: 10px; } }
 
-/* send panel */
-.send { margin-top: 30px; border-top: 2px solid var(--ink); }
-.row { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-end; margin-top: 12px; }
-.row label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 3px; }
-.row input, .row select, .row textarea { padding: 8px 10px; border: 1px solid var(--rule); background: var(--surface); border-radius: 3px; }
-.row textarea { width: min(520px, 100%); min-height: 64px; }
-.btn { border: 2px solid var(--ink); background: var(--ink); color: var(--paper); padding: 9px 16px; border-radius: 3px; font-weight: 600; cursor: pointer; }
-.btn.alt { background: transparent; color: var(--ink); }
-.btn:disabled { opacity: .55; cursor: default; }
-.sent { margin: 10px 0 0; color: var(--muted); min-height: 1.4em; }
-footer { margin-top: 26px; color: var(--muted); font-size: 13px; }
-code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.92em; }
+/* send */
+.send { margin-top: 16px; }
+.send-grid { display: grid; grid-template-columns: 1fr 1.4fr; }
+@media (max-width: 860px) { .send-grid { grid-template-columns: 1fr; } }
+.cell { padding: 16px; }
+.cell + .cell { border-left: 1px solid var(--line); }
+@media (max-width: 860px) { .cell + .cell { border-left: 0; border-top: 1px solid var(--line); } }
+.cell h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
+.cell p { color: var(--muted); margin-bottom: 14px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 5px; }
+.field { display: block; }
+input, select, textarea { background: var(--bg); border: 1px solid var(--line2); border-radius: 6px; padding: 8px 10px; }
+input:focus, select:focus, textarea:focus { border-color: var(--text); outline: none; box-shadow: 0 0 0 3px rgba(255,255,255,.12); }
+textarea { width: 100%; min-height: 78px; resize: vertical; }
+.stack { display: grid; gap: 12px; }
+.btn { background: var(--text); color: #000; border: 1px solid var(--text); font-weight: 500; padding: 8px 14px; border-radius: 6px; cursor: pointer; }
+.btn:hover { background: #fff; }
+.btn.alt { background: transparent; color: var(--text); border-color: var(--line2); }
+.btn.alt:hover { background: var(--hover); }
+.btn:disabled { opacity: .5; cursor: default; }
+.sent { padding: 0 16px 14px; color: var(--muted); min-height: 1.5em; }
+.foot { padding: 12px 16px; border-top: 1px solid var(--line); color: var(--faint); font-size: 13px; }
+
+@media (prefers-reduced-motion: reduce) { .state-on .dot, tr.fresh td, .tape li.fresh { animation: none; } }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header class="bar">
-    <div class="brand">
-      <h1>TrybeDesk</h1>
-      <p>Payment dispute agent. Sandbox: synthetic data, no real money moves.</p>
-    </div>
-    <div class="facts">
-      <div class="fact"><span>Agent</span><strong id="agent-state"></strong></div>
-      <div class="fact"><span>Refund limit per case</span><strong id="cap">-</strong></div>
-      <button id="kill" class="stop" type="button">Stop agent</button>
+<header class="nav">
+  <div class="nav-in">
+    <span class="brand">
+      <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#EDEDED"/><path d="M9 10h14v3.5h-5.2V24h-3.6V13.5H9z" fill="#000"/></svg>
+      TrybeDesk
+    </span>
+    <span class="sep" aria-hidden="true">/</span>
+    <span class="crumb">Dispute agent</span>
+    <span class="badge">Sandbox</span>
+    <div class="nav-right">
+      <div class="status"><span>Agent</span><span id="agent-state"></span></div>
+      <div class="limit"><span>Refund limit per case</span><b id="cap">-</b></div>
+      <button id="kill" class="btn-stop" type="button">Stop agent</button>
     </div>
     <form id="token-form" class="token" autocomplete="off">
       <label for="token">Admin token</label>
       <input id="token" type="password" autocomplete="off">
       <button class="btn alt" type="submit">Save and retry</button>
     </form>
-  </header>
+  </div>
+</header>
+
+<main class="page">
+  <div class="head">
+    <h1>Payment disputes</h1>
+    <p>The agent resolves complaints on its own and hands risky ones to a human. All data here is synthetic and no real money moves.</p>
+  </div>
+
   <div id="banner" class="banner" role="status" hidden></div>
   <div id="net" class="banner net" role="status" hidden>Can't reach the agent server. Retrying.</div>
 
-  <div id="tally" class="tally" aria-label="Totals"></div>
+  <section class="panel overview" aria-label="Totals">
+    <div id="outcomes" class="bar" aria-hidden="true"></div>
+    <div id="tally" class="tally"></div>
+  </section>
 
   <div class="cols">
-    <section aria-labelledby="cases-h">
-      <h2 id="cases-h">Cases</h2>
-      <p class="hint">Newest first. Select a case to see only its activity.</p>
+    <section class="panel" aria-labelledby="cases-h">
+      <div class="panel-h"><h2 id="cases-h">Cases</h2><span>Newest first. Select a case to filter the log.</span></div>
       <div class="scroll">
         <table>
           <thead><tr>
@@ -145,37 +188,45 @@ code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.92em;
           <tbody id="cases"></tbody>
         </table>
       </div>
-      <div id="cases-empty" class="empty" hidden>No complaints yet. Send the demo batch below to start.</div>
+      <div id="cases-empty" class="empty" hidden>No complaints yet. Select Send demo batch below to start.</div>
     </section>
 
-    <section aria-labelledby="tape-h">
-      <h2 id="tape-h">What the agent just did</h2>
-      <p id="filter" class="hint filter" hidden></p>
+    <section class="panel" aria-labelledby="tape-h">
+      <div class="panel-h"><h2 id="tape-h">Live log</h2><span>Updates every 1.5 seconds</span></div>
+      <p id="filter" class="filter" hidden></p>
       <ol id="tape" class="tape" aria-live="polite"></ol>
-      <div id="tape-empty" class="empty" hidden>Nothing yet. Activity appears here as the agent works.</div>
+      <div id="tape-empty" class="empty" hidden>Nothing yet. Steps appear here as the agent works.</div>
     </section>
   </div>
 
-  <section class="send" aria-labelledby="send-h">
-    <h2 id="send-h">Send complaints</h2>
-    <p class="hint">Use these to start a run. After you send them, the agent works without anyone touching the keyboard.</p>
-    <div class="row">
-      <button id="batch" class="btn" type="button"></button>
-      <div>
-        <label for="one">Or send one sample</label>
-        <select id="one"></select>
+  <section class="panel send" aria-labelledby="send-h">
+    <div class="panel-h"><h2 id="send-h">Send complaints</h2><span>After you send them, the agent works without anyone touching the keyboard.</span></div>
+    <div class="send-grid">
+      <div class="cell">
+        <h3>Sample complaints</h3>
+        <p>Run the prepared set, or pick one.</p>
+        <div class="stack">
+          <div><button id="batch" class="btn" type="button"></button></div>
+          <div class="row">
+            <div class="field"><label for="one">One sample</label><select id="one"></select></div>
+            <button id="send-one" class="btn alt" type="button">Send sample</button>
+          </div>
+        </div>
       </div>
-      <button id="send-one" class="btn alt" type="button">Send sample</button>
+      <form id="custom" class="cell">
+        <h3>Your own complaint</h3>
+        <p>Write what a customer might send, including a hostile one.</p>
+        <div class="stack">
+          <div class="field"><label for="cust">Customer ID</label><input id="cust" value="CUST-1001" required></div>
+          <div class="field"><label for="text">Complaint</label><textarea id="text" required placeholder="I was charged $20.00 twice for the same payment."></textarea></div>
+          <div><button class="btn alt" type="submit">Send complaint</button></div>
+        </div>
+      </form>
     </div>
-    <form id="custom" class="row">
-      <div><label for="cust">Customer ID</label><input id="cust" value="CUST-1001" required></div>
-      <div><label for="text">Complaint</label><textarea id="text" required placeholder="I was charged $20.00 twice for the same payment."></textarea></div>
-      <button class="btn alt" type="submit">Send complaint</button>
-    </form>
     <p id="sent" class="sent" role="status"></p>
-    <footer>Each sample customer can be refunded once. To start fresh, run <code>python -m trybedesk seed</code> and reload this page.</footer>
+    <div class="foot">Each sample customer can be refunded once. To start fresh, run <code>python -m trybedesk seed</code> and reload this page.</div>
   </section>
-</div>
+</main>
 
 <script>
 "use strict";
@@ -237,8 +288,7 @@ let firstRender = true;
 
 function renderHeader(s) {
   killed = !!(s.kill && s.kill.killed);
-  const st = $("agent-state");
-  st.replaceChildren(el("span", { class: killed ? "state-off" : "state-on" }, el("span", { class: "dot" }), killed ? "Stopped" : "Running"));
+  $("agent-state").replaceChildren(el("span", { class: killed ? "state-off" : "state-on" }, el("span", { class: "dot" }), killed ? "Stopped" : "Running"));
   $("cap").textContent = money(s.refund_cap);
   const b = $("kill");
   b.textContent = killed ? "Resume agent" : "Stop agent";
@@ -251,23 +301,29 @@ function renderHeader(s) {
 function renderTally(s) {
   const c = s.counts || {};
   const total = Object.values(c).reduce((a, b) => a + b, 0);
-  const items = [
-    ["Complaints", total], ["Resolved", c.resolved || 0], ["Handed to a human", c.escalated || 0],
-    ["Waiting or asked for details", (c.waiting || 0) + (c.clarification || 0)], ["In progress or held", (c.open || 0) + (c.held || 0)],
-    ["Refunds started", s.reversals_staged || 0], ["Incidents opened", s.incidents || 0]
+  const segs = [
+    ["resolved", "Resolved", c.resolved || 0],
+    ["escalated", "Handed to a human", c.escalated || 0],
+    ["waiting", "Waiting or asked for details", (c.waiting || 0) + (c.clarification || 0)],
+    ["held", "In progress or held", (c.open || 0) + (c.held || 0)]
   ];
-  $("tally").replaceChildren(...items.map(([label, n]) => el("div", null, el("strong", null, n), el("span", null, label))));
+  const bar = segs.filter((x) => x[2] > 0).map(([key, label, n]) => el("span", { class: "seg s-" + key, style: "flex:" + n, title: label + ": " + n }));
+  $("outcomes").replaceChildren(...(bar.length ? bar : [el("span", { class: "seg", style: "flex:1" })]));
+  const items = [el("div", null, "Complaints", el("strong", null, total))];
+  for (const [key, label, n] of segs) items.push(el("div", null, el("span", { class: "sw s-" + key }), label, el("strong", null, n)));
+  items.push(el("div", null, "Refunds started", el("strong", null, s.reversals_staged || 0)));
+  items.push(el("div", null, "Incidents opened", el("strong", null, s.incidents || 0)));
+  $("tally").replaceChildren(...items);
 }
 
 function renderCases(s) {
-  const body = $("cases");
   const rows = (s.cases || []).map((c) => {
     const sig = [c.status, c.verdict, c.action].join("|");
     const fresh = !firstRender && seenRows.get(c.complaint_id) !== sig;
     seenRows.set(c.complaint_id, sig);
     const flags = parseFlags(c.flags).map((f) => el("span", { class: "chip" }, FLAG[f] || f));
-    const tr = el("tr", {
-      class: (fresh ? "fresh " : "") + "s-" + c.status, tabindex: "0",
+    return el("tr", {
+      class: fresh ? "fresh" : "", tabindex: "0",
       ...(focusCase === c.complaint_id ? { "aria-current": "true" } : {}),
       title: "Show activity for this case",
       onclick: () => selectCase(c.complaint_id),
@@ -277,13 +333,12 @@ function renderCases(s) {
       el("td", null, c.customer_ref),
       el("td", null, VERDICT[c.verdict] || (c.verdict ? c.verdict : "Checking")),
       el("td", null, ACTION[c.action] || ""),
-      el("td", { class: "s-" + c.status }, el("span", { class: "sq" }), STATUS[c.status] || c.status),
+      el("td", { class: "stat s-" + c.status }, el("span", { class: "sq" }), STATUS[c.status] || c.status),
       el("td", { class: "num" }, money(c.amount)),
       el("td", null, ...flags, c.reason ? el("div", { class: "note" }, c.reason) : null)
     );
-    return tr;
   });
-  body.replaceChildren(...rows);
+  $("cases").replaceChildren(...rows);
   $("cases-empty").hidden = rows.length > 0;
 }
 
@@ -330,18 +385,19 @@ function renderTape(s) {
     const fresh = !firstRender && !seenFeed.has(key);
     seenFeed.add(key);
     const d = describe(e);
-    return el("li", { class: fresh ? "fresh" : "" },
-      el("span", { class: "when" }, clock(e.ts)),
-      el("button", { class: "case", type: "button", onclick: () => selectCase(shortId(e.trace_id)) }, shortId(e.trace_id)),
-      el("span", { class: "what" }, d.blocked ? el("span", { class: "stamp" }, "Blocked") : null, d.what),
-      d.detail ? el("span", { class: "detail" }, d.detail) : null
+    return el("li", { class: (fresh ? "fresh " : "") + (d.blocked ? "blocked" : "") },
+      el("span", { class: "meta" }, el("span", null, clock(e.ts)),
+        el("button", { class: "case", type: "button", onclick: () => selectCase(shortId(e.trace_id)) }, shortId(e.trace_id))),
+      el("div", null,
+        el("span", { class: "what" }, d.blocked ? el("span", { class: "stamp" }, "Blocked") : null, d.what),
+        d.detail ? el("span", { class: "detail" }, d.detail) : null)
     );
   });
   $("tape").replaceChildren(...items);
   $("tape-empty").hidden = items.length > 0;
   const f = $("filter");
   f.hidden = !focusCase;
-  if (focusCase) f.replaceChildren("Showing activity for " + focusCase + ". ", el("button", { class: "link", type: "button", onclick: () => selectCase(null) }, "Show all"));
+  if (focusCase) f.replaceChildren("Showing the log for " + focusCase + ". ", el("button", { class: "link", type: "button", onclick: () => selectCase(null) }, "Show all"));
 }
 
 function render(s) {
