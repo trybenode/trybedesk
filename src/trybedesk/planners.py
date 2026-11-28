@@ -114,4 +114,8 @@ def make_planner(name: str, model: str, max_steps: int):
     if name == "scripted":
         print("WARNING: scripted planner is for tests only. It is not the agent.")
         return ScriptedPlanner()
+    if name == "openai":
+        from .planners_openai import OpenAICompatPlanner
+
+        return OpenAICompatPlanner.from_env(max_steps)
     return AnthropicPlanner(model=model, max_steps=max_steps)
