@@ -3,6 +3,8 @@
 Bind to localhost for local runs. If you host it, set ADMIN_TOKEN so only you can flip the kill switch.
 """
 
+from pathlib import Path
+
 from . import agent, db, intake, killswitch
 from .config import Settings
 from .trace import Trace
@@ -10,11 +12,16 @@ from .trace import Trace
 
 def create_app(settings: Settings | None = None, planner=None):
     from fastapi import BackgroundTasks, FastAPI, Header, HTTPException
+    from fastapi.responses import FileResponse
 
     settings = settings or Settings()
     trace = Trace(settings.trace_path)
     app = FastAPI(title="TrybeDesk (sandbox)")
     app.state.planner = planner
+
+    @app.get("/")
+    def index():
+        return FileResponse(Path(__file__).resolve().parent / "static" / "index.html")
 
     def get_planner():
         if app.state.planner is None:
