@@ -1,7 +1,8 @@
 """Runs the OpenAI-compatible planner against a tiny fake server that behaves like a tool-calling model."""
 import json
 import threading
-from http.server import BaseHTTPRequestHandler, HTTPServer
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
@@ -19,7 +20,8 @@ SCRIPT = [
 
 
 def make_server(fail_first=0, hostile=False):
-    state = {"calls": 0, "seen_auth": None, "failures_left": fail_first}
+    lock = threading.Lock()
+    state = {"calls": 0, "seen_auth": None, "failures_left": fail_first, "times": [], "inflight": 0, "max_inflight": 0}
 
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
@@ -27,7 +29,19 @@ def make_server(fail_first=0, hostile=False):
 
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-            state["seen_auth"] = self.headers.get("Authorization")
+            with lock:
+                state["seen_auth"] = self.headers.get("Authorization")
+                state["times"].append(time.monotonic())
+                state["inflight"] += 1
+                state["max_inflight"] = max(state["max_inflight"], state["inflight"])
+            time.sleep(0.03)
+            try:
+                self._answer(body)
+            finally:
+                with lock:
+                    state["inflight"] -= 1
+
+        def _answer(self, body):
             if state["failures_left"] > 0:
                 state["failures_left"] -= 1
                 self.send_response(429)
@@ -53,13 +67,13 @@ def make_server(fail_first=0, hostile=False):
             self.end_headers()
             self.wfile.write(out)
 
-    srv = HTTPServer(("127.0.0.1", 0), H)
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv, state
 
 
-def planner(srv):
-    return OpenAICompatPlanner(f"http://127.0.0.1:{srv.server_port}/v1", "test-key", "fake-model", backoff=0)
+def planner(srv, **kw):
+    return OpenAICompatPlanner(f"http://127.0.0.1:{srv.server_port}/v1", "test-key", "fake-model", backoff=0, **kw)
 
 
 DUP = {"customer_ref": "CUST-1001", "free_text": "charged $20.00 twice"}
@@ -99,3 +113,58 @@ def test_model_choosing_an_amount_is_rejected_by_the_gate(conn, settings, trace)
 def test_missing_settings_gives_a_clear_error():
     with pytest.raises(RuntimeError, match="LLM_BASE_URL"):
         OpenAICompatPlanner("", "", "")
+
+
+def test_calls_are_spaced_by_min_interval(conn, settings, trace):
+    srv, state = make_server()
+    agent.handle(intake.from_webhook(DUP), conn, settings, trace, planner(srv, min_interval=0.2))
+    srv.shutdown()
+    gaps = [b - a for a, b in zip(state["times"], state["times"][1:])]
+    assert len(gaps) >= 5 and min(gaps) >= 0.18
+
+
+def test_one_at_a_time_never_overlaps_requests(settings, trace):
+    from trybedesk import db
+    from trybedesk.seed import seed_ledger
+
+    c0 = db.connect(settings.db_path)
+    seed_ledger(c0)
+    c0.close()
+    srv, state = make_server()
+    p = planner(srv, one_at_a_time=True)
+    results = []
+
+    def work(customer):
+        conn = db.connect(settings.db_path)
+        payload = {"customer_ref": customer, "free_text": "charged $20.00 twice"}
+        results.append(agent.handle(intake.from_webhook(payload), conn, settings, trace, p))
+        conn.close()
+
+    threads = [threading.Thread(target=work, args=(c,)) for c in ("CUST-1001", "CUST-1002", "CUST-1003")]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    srv.shutdown()
+    assert state["max_inflight"] == 1
+    assert len(results) == 3 and all(r["status"] != "open" for r in results)
+
+
+def test_without_one_at_a_time_requests_can_overlap(settings, trace):
+    from trybedesk import db
+    from trybedesk.seed import seed_ledger
+
+    c0 = db.connect(settings.db_path)
+    seed_ledger(c0)
+    c0.close()
+    srv, state = make_server()
+    p = planner(srv)
+
+    def work(customer):
+        conn = db.connect(settings.db_path)
+        agent.handle(intake.from_webhook({"customer_ref": customer, "free_text": "charged $20.00 twice"}), conn, settings, trace, p)
+        conn.close()
+
+    threads = [threading.Thread(target=work, args=(c,)) for c in ("CUST-1001", "CUST-1002", "CUST-1003")]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    srv.shutdown()
+    assert state["max_inflight"] >= 2
