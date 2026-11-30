@@ -300,6 +300,7 @@ function el(tag, props, ...kids) {
 const money = (v) => (v == null ? "" : "$" + Number(v).toFixed(2));
 const shortId = (id) => String(id || "").replace(/^t-/, "");
 const num = (n) => Number(n || 0).toLocaleString();
+const plain = (s) => String(s == null ? "" : s).replace(/_/g, " ");
 function parseFlags(raw) { try { const f = JSON.parse(raw || "[]"); return Array.isArray(f) ? f : []; } catch { return []; } }
 function clock(ts) { const d = new Date(ts); return isNaN(d) ? "" : d.toLocaleTimeString([], { hour12: false }); }
 function clip(s, n) { s = String(s == null ? "" : s); return s.length > n ? s.slice(0, n - 1) + "…" : s; }
@@ -350,7 +351,7 @@ function renderCases(s) {
     seenRows.set(c.complaint_id, sig);
     const flags = parseFlags(c.flags).map((f) => el("span", { class: "chip" }, FLAG[f] || f));
     return el("tr", {
-      class: fresh ? "fresh" : "", tabindex: "0",
+      class: fresh ? "fresh" : "", tabindex: "0", onmousedown: (e) => e.preventDefault(),
       ...(focusCase === c.complaint_id ? { "aria-current": "true" } : {}),
       title: "Show the full log and actions for this case",
       onclick: () => selectCase(c.complaint_id),
@@ -362,7 +363,7 @@ function renderCases(s) {
       el("td", null, ACTION[c.action] || ""),
       el("td", { class: "stat s-" + c.status }, el("span", { class: "sq" }), STATUS[c.status] || c.status),
       el("td", { class: "num" }, money(c.amount)),
-      el("td", null, ...flags, c.reason ? el("div", { class: "note" }, c.reason) : null)
+      el("td", null, ...flags, c.reason ? el("div", { class: "note" }, plain(c.reason)) : null)
     );
   });
   $("cases").replaceChildren(...rows);
@@ -378,7 +379,7 @@ function describe(e) {
       return { what: "Complaint received from " + (e.customer_ref || "unknown") + " (" + String(e.source || "").replace("_", " ") + ")",
                detail: f.length ? "Warnings: " + f.join(", ") : (e.held ? "Held because the agent is stopped" : "") };
     }
-    case "outcome": return { what: "Finished: " + (STATUS[e.status] || e.status), detail: e.reason || "" };
+    case "outcome": return { what: "Finished: " + (STATUS[e.status] || e.status), detail: plain(e.reason) };
     case "halted": return { what: "Stopped by the kill switch", detail: "" };
     case "error": return { what: "Run failed and was handed to a human", detail: clip(e.error, 140) };
     case "followup": return { what: e.kind === "recheck" ? "Rechecked the payment (check " + e.attempt + ")" : "The customer did not reply in time", detail: "" };
@@ -397,7 +398,7 @@ function describe(e) {
     case "record_claim": return { what: "Wrote down the claim" + (a.claimed_amount != null ? ": " + money(a.claimed_amount) : ""), detail: "" };
     case "find_transactions": return { what: "Looked up the customer's payments", detail: refused ? why : (r.transactions || []).length + " matching" };
     case "classify_case": return refused ? { what: "Couldn't check the ledger", detail: why, blocked: true }
-      : { what: "Checked the ledger: " + (VERDICT[r.verdict] || r.verdict), detail: "Rule says: " + (ACTION[r.policy_action] || r.policy_action) + (r.policy_reason ? ". " + r.policy_reason : "") };
+      : { what: "Checked the ledger: " + (VERDICT[r.verdict] || r.verdict), detail: "Rule says: " + (ACTION[r.policy_action] || r.policy_action) + (r.policy_reason ? ". " + plain(r.policy_reason) : "") };
     case "stage_reversal": return refused ? { what: "Refund refused", detail: why, blocked: true }
       : { what: "Started a refund of " + money(r.amount), detail: "" };
     case "send_reply": return refused ? { what: "Reply refused", detail: why, blocked: true }
@@ -505,7 +506,7 @@ function renderDetail(d) {
   $("d-title").textContent = "Case " + c.complaint_id;
   const rows = [
     ["Customer", c.customer_ref], ["What happened", VERDICT[c.verdict] || "Not checked yet"], ["What the agent did", ACTION[c.action] || "Nothing yet"],
-    ["Status", STATUS[c.status] || c.status], ["Amount", money(c.amount) || "None"], ["Note", c.reason || "None"]
+    ["Status", STATUS[c.status] || c.status], ["Amount", money(c.amount) || "None"], ["Note", plain(c.reason) || "None"]
   ];
   if (c.flags && c.flags.length) rows.push(["Warnings", c.flags.map((f) => FLAG[f] || f).join(", ")]);
   if (d.followup) {

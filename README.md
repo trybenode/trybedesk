@@ -82,6 +82,10 @@ Not done or not verified, so check before you claim them:
 - Thresholds (duplicate window, tolerances, cap) are starting values. Tune them and record the final values in `SAFETY.md`.
 - The scripted planner exists for tests only. It is not the agent.
 
+## Cost 
+
+On the Gemini free tier a complaint takes about 6 to 7 model calls and 7 to 8K tokens, which costs $0. The 500-a-day limit is roughly 75 complaints a day.
+
 ## License
 
 MIT. See `LICENSE`.

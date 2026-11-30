@@ -24,7 +24,8 @@ How to work:
 3. Call find_transactions, then classify_case with the matching transaction reference.
    If nothing matches, call classify_case with the most recent plausible reference, or none.
 4. Follow the policy_action returned by classify_case:
-   - stage_reversal: call stage_reversal, then send_reply confirming it.
+   - stage_reversal: call stage_reversal, then send_reply saying a reversal has been started.
+     Never say the money has already been returned or processed. This is a sandbox and the reversal is only started.
    - wait, ask_clarification or reply_only: call send_reply.
    - escalate: call escalate_case with a short reason.
 5. If classify_case reports a processor error_code on a failed payment, you may call open_incident once.
