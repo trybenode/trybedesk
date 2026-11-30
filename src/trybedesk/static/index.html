@@ -83,7 +83,6 @@ table { width: 100%; border-collapse: collapse; }
 th { text-align: left; font-weight: 500; font-size: 12.5px; color: var(--faint); padding: 10px 16px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 td { padding: 12px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
 tbody tr:last-child td { border-bottom: 0; }
-td:nth-child(2) { white-space: nowrap; }
 td.num, th.num { text-align: right; }
 tbody tr { cursor: pointer; }
 tbody tr:hover { background: var(--hover); }
@@ -138,6 +137,25 @@ textarea { width: 100%; min-height: 78px; resize: vertical; }
 .sent { padding: 0 16px 14px; color: var(--muted); min-height: 1.5em; }
 .foot { padding: 12px 16px; border-top: 1px solid var(--line); color: var(--faint); font-size: 13px; }
 
+
+td:nth-child(2) { white-space: nowrap; }
+
+/* case detail */
+#detail .panel-h { align-items: center; }
+.d-body { padding: 16px; display: grid; gap: 14px; }
+.d-body h3 { margin: 6px 0 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+.kv dt { color: var(--faint); }
+.kv dd { margin: 0; overflow-wrap: anywhere; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.reply-box { width: 100%; display: grid; gap: 8px; }
+.quote { margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; color: var(--muted); overflow-wrap: anywhere; white-space: pre-wrap; max-height: 160px; overflow: auto; }
+.replies { margin: 0; padding-left: 18px; color: var(--muted); }
+.replies li { margin-bottom: 4px; overflow-wrap: anywhere; }
+#detail .tape { max-height: 420px; border: 1px solid var(--line); border-radius: 6px; }
+.d-body .hint { color: var(--faint); margin: 0; }
+.d-body .sent { padding: 0; }
+
 @media (prefers-reduced-motion: reduce) { .state-on .dot, tr.fresh td, .tape li.fresh { animation: none; } }
 </style>
 </head>
@@ -180,7 +198,7 @@ textarea { width: 100%; min-height: 78px; resize: vertical; }
 
   <div class="cols">
     <section class="panel" aria-labelledby="cases-h">
-      <div class="panel-h"><h2 id="cases-h">Cases</h2><span>Newest first. Select a case to filter the log.</span></div>
+      <div class="panel-h"><h2 id="cases-h">Cases</h2><span>Newest first. Select a case to see its full log and actions.</span></div>
       <div class="scroll">
         <table>
           <thead><tr>
@@ -193,10 +211,12 @@ textarea { width: 100%; min-height: 78px; resize: vertical; }
     </section>
 
     <section class="panel" aria-labelledby="tape-h">
-      <div class="panel-h"><h2 id="tape-h">Live log</h2><span>Updates every 1.5 seconds</span></div>
-      <p id="filter" class="filter" hidden></p>
-      <ol id="tape" class="tape" aria-live="polite"></ol>
-      <div id="tape-empty" class="empty" hidden>Nothing yet. Steps appear here as the agent works.</div>
+      <div id="live">
+        <div class="panel-h"><h2 id="tape-h">Live log</h2><span>Updates every 1.5 seconds</span></div>
+        <ol id="tape" class="tape" aria-live="polite"></ol>
+        <div id="tape-empty" class="empty" hidden>Nothing yet. Steps appear here as the agent works.</div>
+      </div>
+      <div id="detail" hidden></div>
     </section>
   </div>
 
@@ -247,7 +267,8 @@ const ACTION = {
 const FLAG = {
   instruction_like: "Contained instructions (ignored)", hidden_content: "Hidden text removed",
   zero_width_chars_removed: "Invisible characters removed", encoded_content: "Encoded data ignored",
-  bad_claimed_amount: "Claimed amount unusable", bad_claimed_time: "Claimed time unusable"
+  bad_claimed_amount: "Claimed amount unusable", bad_claimed_time: "Claimed time unusable",
+  sender_not_matched: "Sender not recognised"
 };
 const SAMPLES = [
   ["Charged twice, small", "CUST-1001", "I was charged $20.00 twice for the same payment this morning. Please fix it."],
@@ -278,12 +299,14 @@ function el(tag, props, ...kids) {
 }
 const money = (v) => (v == null ? "" : "$" + Number(v).toFixed(2));
 const shortId = (id) => String(id || "").replace(/^t-/, "");
+const num = (n) => Number(n || 0).toLocaleString();
 function parseFlags(raw) { try { const f = JSON.parse(raw || "[]"); return Array.isArray(f) ? f : []; } catch { return []; } }
 function clock(ts) { const d = new Date(ts); return isNaN(d) ? "" : d.toLocaleTimeString([], { hour12: false }); }
 function clip(s, n) { s = String(s == null ? "" : s); return s.length > n ? s.slice(0, n - 1) + "…" : s; }
 
 let token = sessionStorage.getItem("tdToken") || "";
-let focusCase = null, killed = false, lastState = null;
+let focusCase = null, killed = false, lastState = null, retry = null;
+let detailData = null, actionsKey = "", replyDraft = "";
 const seenRows = new Map(), seenFeed = new Set();
 let firstRender = true;
 
@@ -300,7 +323,7 @@ function renderHeader(s) {
 }
 
 function renderTally(s) {
-  const c = s.counts || {};
+  const c = s.counts || {}, u = s.usage || {};
   const total = Object.values(c).reduce((a, b) => a + b, 0);
   const segs = [
     ["resolved", "Resolved", c.resolved || 0],
@@ -314,6 +337,9 @@ function renderTally(s) {
   for (const [key, label, n] of segs) items.push(el("div", null, el("span", { class: "sw s-" + key }), label, el("strong", null, n)));
   items.push(el("div", null, "Refunds started", el("strong", null, s.reversals_staged || 0)));
   items.push(el("div", null, "Incidents opened", el("strong", null, s.incidents || 0)));
+  items.push(el("div", null, "Model calls", el("strong", null, num(u.calls))));
+  items.push(el("div", null, "Tokens used", el("strong", null, num((u.input_tokens || 0) + (u.output_tokens || 0)))));
+  if (u.estimated_cost_usd != null) items.push(el("div", null, "Estimated cost", el("strong", null, "$" + u.estimated_cost_usd)));
   $("tally").replaceChildren(...items);
 }
 
@@ -326,7 +352,7 @@ function renderCases(s) {
     return el("tr", {
       class: fresh ? "fresh" : "", tabindex: "0",
       ...(focusCase === c.complaint_id ? { "aria-current": "true" } : {}),
-      title: "Show activity for this case",
+      title: "Show the full log and actions for this case",
       onclick: () => selectCase(c.complaint_id),
       onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectCase(c.complaint_id); } }
     },
@@ -355,6 +381,12 @@ function describe(e) {
     case "outcome": return { what: "Finished: " + (STATUS[e.status] || e.status), detail: e.reason || "" };
     case "halted": return { what: "Stopped by the kill switch", detail: "" };
     case "error": return { what: "Run failed and was handed to a human", detail: clip(e.error, 140) };
+    case "followup": return { what: e.kind === "recheck" ? "Rechecked the payment (check " + e.attempt + ")" : "The customer did not reply in time", detail: "" };
+    case "manual_handoff": return { what: "A person handed the case over", detail: clip(e.reason, 160) };
+    case "customer_reply": {
+      const f = (e.flags || []).map((x) => FLAG[x] || x);
+      return { what: "The customer replied with more details", detail: f.length ? "Warnings: " + f.join(", ") : "" };
+    }
     case "tool_call": break;
     default: return { what: e.step, detail: "" };
   }
@@ -378,34 +410,152 @@ function describe(e) {
   }
 }
 
+function logLine(e, fresh) {
+  const d = describe(e);
+  return el("li", { class: (fresh ? "fresh " : "") + (d.blocked ? "blocked" : "") },
+    el("span", { class: "meta" }, el("span", null, clock(e.ts)),
+      el("button", { class: "case", type: "button", onclick: () => selectCase(shortId(e.trace_id)) }, shortId(e.trace_id))),
+    el("div", null,
+      el("span", { class: "what" }, d.blocked ? el("span", { class: "stamp" }, "Blocked") : null, d.what),
+      d.detail ? el("span", { class: "detail" }, d.detail) : null)
+  );
+}
+
 function renderTape(s) {
   const all = (s.trace_tail || []).slice().reverse();
-  const list = focusCase ? all.filter((e) => e.trace_id === "t-" + focusCase) : all;
-  const items = list.map((e) => {
+  const items = all.map((e) => {
     const key = e.ts + e.trace_id + e.step + (e.tool || "");
     const fresh = !firstRender && !seenFeed.has(key);
     seenFeed.add(key);
-    const d = describe(e);
-    return el("li", { class: (fresh ? "fresh " : "") + (d.blocked ? "blocked" : "") },
-      el("span", { class: "meta" }, el("span", null, clock(e.ts)),
-        el("button", { class: "case", type: "button", onclick: () => selectCase(shortId(e.trace_id)) }, shortId(e.trace_id))),
-      el("div", null,
-        el("span", { class: "what" }, d.blocked ? el("span", { class: "stamp" }, "Blocked") : null, d.what),
-        d.detail ? el("span", { class: "detail" }, d.detail) : null)
-    );
+    return logLine(e, fresh);
   });
   $("tape").replaceChildren(...items);
   $("tape-empty").hidden = items.length > 0;
-  const f = $("filter");
-  f.hidden = !focusCase;
-  if (focusCase) f.replaceChildren("Showing the log for " + focusCase + ". ", el("button", { class: "link", type: "button", onclick: () => selectCase(null) }, "Show all"));
+}
+
+/* ---------- case detail ---------- */
+function say(text) { const m = $("d-msg"); if (m) m.textContent = text; }
+async function errorText(r) { try { return (await r.json()).detail || ("Error " + r.status); } catch { return "Error " + r.status; } }
+
+async function api(path, body) {
+  const headers = token ? { "X-Admin-Token": token } : {};
+  if (body !== undefined) headers["content-type"] = "application/json";
+  const r = await fetch(path, { method: "POST", headers, body: body !== undefined ? JSON.stringify(body) : undefined });
+  if (r.status === 401) { retry = () => api(path, body); $("token-form").classList.add("show"); $("token").focus(); }
+  return r;
+}
+
+function buildShell() {
+  $("detail").replaceChildren(
+    el("div", { class: "panel-h" }, el("h2", { id: "d-title" }, "Case"),
+      el("button", { class: "link", type: "button", onclick: () => selectCase(null) }, "Back to live log")),
+    el("div", { class: "d-body" },
+      el("dl", { id: "d-summary", class: "kv" }),
+      el("div", { id: "d-actions", class: "actions" }),
+      el("p", { id: "d-msg", class: "sent", role: "status" }),
+      el("h3", null, "What the customer wrote"), el("p", { id: "d-text", class: "quote" }),
+      el("h3", null, "Replies sent to the customer"), el("ul", { id: "d-replies", class: "replies" }),
+      el("p", { id: "d-usage", class: "hint" }),
+      el("h3", null, "Full log"), el("ol", { id: "d-log", class: "tape" })
+    )
+  );
+  actionsKey = "";
+}
+
+function buildActions(c, d) {
+  const id = c.complaint_id;
+  const parts = [];
+  const open = ["open", "waiting", "clarification", "held"].includes(c.status);
+  if (open) parts.push(el("button", { class: "btn alt", type: "button", onclick: async () => {
+    const r = await api("/api/cases/" + encodeURIComponent(id) + "/handoff");
+    say(r.ok ? "Handed to a human." : (r.status === 401 ? "Enter the admin token, then try again." : await errorText(r)));
+    refreshDetail();
+  } }, "Hand to a human"));
+  if (c.status === "waiting" && c.reference) {
+    const sim = (outcome, label) => el("button", { class: "btn alt", type: "button", onclick: async () => {
+      const r = await api("/api/sandbox/payment?reference=" + encodeURIComponent(c.reference) + "&outcome=" + outcome);
+      say(r.ok ? "Sandbox: the payment " + (outcome === "settle" ? "completed" : "failed") + ". Select Check the payment now." : (r.status === 401 ? "Enter the admin token, then try again." : await errorText(r)));
+    } }, label);
+    parts.push(sim("settle", "Simulate: payment completes"), sim("fail", "Simulate: payment fails"));
+  }
+  if (c.status === "waiting") {
+    parts.push(el("button", { class: "btn alt", type: "button", onclick: async () => {
+      const r = await api("/api/followups/run");
+      say(r.ok ? "Checked the pending payments now." : (r.status === 401 ? "Enter the admin token, then try again." : await errorText(r)));
+      refreshDetail();
+    } }, "Check the payment now"));
+  }
+  if (c.status === "clarification") {
+    const box = el("textarea", { placeholder: "Write what the customer says back.", "aria-label": "Customer reply" });
+    box.value = replyDraft;
+    box.addEventListener("input", () => { replyDraft = box.value; });
+    parts.push(el("div", { class: "reply-box" }, box, el("div", null,
+      el("button", { class: "btn", type: "button", onclick: async () => {
+        if (!box.value.trim()) { say("Write a reply first."); return; }
+        const r = await api("/api/cases/" + encodeURIComponent(id) + "/reply", { free_text: box.value });
+        if (r.ok) { replyDraft = ""; box.value = ""; say("Reply sent. The agent is working on it."); } else say(await errorText(r));
+      } }, "Send customer reply"))));
+  }
+  $("d-actions").replaceChildren(...parts);
+}
+
+function renderDetail(d) {
+  if (!$("d-title")) buildShell();
+  const c = d.case;
+  $("d-title").textContent = "Case " + c.complaint_id;
+  const rows = [
+    ["Customer", c.customer_ref], ["What happened", VERDICT[c.verdict] || "Not checked yet"], ["What the agent did", ACTION[c.action] || "Nothing yet"],
+    ["Status", STATUS[c.status] || c.status], ["Amount", money(c.amount) || "None"], ["Note", c.reason || "None"]
+  ];
+  if (c.flags && c.flags.length) rows.push(["Warnings", c.flags.map((f) => FLAG[f] || f).join(", ")]);
+  if (d.followup) {
+    const due = clock(d.followup.due_at);
+    rows.push(["Next step", d.followup.kind === "recheck"
+      ? "Recheck the payment at " + due + " (checked " + d.followup.attempts + " times so far)"
+      : "Waiting for the customer until " + due + ", then a human takes over"]);
+  }
+  $("d-summary").replaceChildren(...rows.flatMap(([k, v]) => [el("dt", null, k), el("dd", null, v)]));
+  const key = [c.status, d.followup ? d.followup.kind : "", c.reference || ""].join("|");
+  if (key !== actionsKey) { actionsKey = key; buildActions(c, d); }
+  $("d-text").textContent = c.free_text || "";
+  $("d-replies").replaceChildren(...(d.replies.length ? d.replies.map((r) => el("li", null, r.body)) : [el("li", null, "None yet")]));
+  const u = d.usage || {};
+  $("d-usage").textContent = "Model use for this case: " + num(u.calls) + " calls, " + num(u.input_tokens) + " tokens in, " + num(u.output_tokens) + " out.";
+  const log = $("d-log");
+  const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+  log.replaceChildren(...(d.log || []).slice().reverse().map((e) => logLine(e, false)));
+  if (atBottom) log.scrollTop = 0;
+}
+
+async function refreshDetail() {
+  const wanted = focusCase;
+  if (!wanted) return;
+  try {
+    const r = await fetch("/api/cases/" + encodeURIComponent(wanted), { cache: "no-store" });
+    if (wanted !== focusCase) return;            // the person selected another case while this was loading
+    if (r.status === 404) { selectCase(null); return; }
+    if (!r.ok) return;
+    const data = await r.json();
+    if (wanted !== focusCase) return;
+    detailData = data;
+    renderDetail(data);
+  } catch { /* the network banner is handled by the main poll */ }
+}
+
+function selectCase(id) {
+  const changed = id !== focusCase;
+  focusCase = id;
+  $("live").hidden = !!id;
+  $("detail").hidden = !id;
+  if (changed) { replyDraft = ""; actionsKey = ""; if (id) buildShell(); }
+  if (lastState) renderCases(lastState);
+  if (id) refreshDetail();
 }
 
 function render(s) {
   renderHeader(s); renderTally(s); renderCases(s); renderTape(s);
   firstRender = false;
 }
-function selectCase(id) { focusCase = id; if (lastState) render(lastState); }
 
 async function poll() {
   try {
@@ -414,6 +564,7 @@ async function poll() {
     lastState = await r.json();
     $("net").hidden = true;
     render(lastState);
+    await refreshDetail();
   } catch { $("net").hidden = false; }
   setTimeout(poll, 1500);
 }
@@ -421,14 +572,17 @@ async function poll() {
 async function control(path) {
   const headers = token ? { "X-Admin-Token": token } : {};
   const r = await fetch(path, { method: "POST", headers });
-  if (r.status === 401) { $("token-form").classList.add("show"); $("token").focus(); return; }
+  if (r.status === 401) { retry = () => control(path); $("token-form").classList.add("show"); $("token").focus(); return; }
   $("token-form").classList.remove("show");
+  retry = null;
   if (r.ok) { try { lastState = Object.assign({}, lastState, { kill: await r.json() }); render(lastState); } catch {} }
 }
 $("kill").addEventListener("click", () => control(killed ? "/api/resume" : "/api/kill?reason=dashboard"));
 $("token-form").addEventListener("submit", (e) => {
   e.preventDefault(); token = $("token").value; sessionStorage.setItem("tdToken", token);
-  control(killed ? "/api/resume" : "/api/kill?reason=dashboard");
+  $("token-form").classList.remove("show");
+  const again = retry; retry = null;
+  if (again) again(); else control(killed ? "/api/resume" : "/api/kill?reason=dashboard");
 });
 
 async function send(customer, text) {

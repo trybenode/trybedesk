@@ -65,6 +65,29 @@ CREATE TABLE IF NOT EXISTS outbox (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS usage (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  complaint_id TEXT NOT NULL,
+  model TEXT,
+  input_tokens INTEGER NOT NULL DEFAULT 0,
+  output_tokens INTEGER NOT NULL DEFAULT 0,
+  ts TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_usage_case ON usage(complaint_id);
+
+CREATE TABLE IF NOT EXISTS followups (
+  complaint_id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL CHECK (kind IN ('recheck','clarification')),
+  due_at TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS customers (
+  customer_ref TEXT PRIMARY KEY,
+  email TEXT NOT NULL UNIQUE
+);
+
 CREATE TABLE IF NOT EXISTS incidents (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   error_code TEXT NOT NULL,
@@ -76,14 +99,28 @@ CREATE TABLE IF NOT EXISTS incidents (
 """
 
 
+SCHEMA_VERSION = 2
+
+
+def _ensure_schema(conn: sqlite3.Connection) -> None:
+    """Create any missing tables. Older databases (version 0 or 1) are upgraded in place, no data is lost."""
+    version = conn.execute("PRAGMA user_version").fetchone()[0]
+    if version < SCHEMA_VERSION:
+        conn.executescript(SCHEMA)
+        conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+        conn.commit()
+
+
 def connect(path: str) -> sqlite3.Connection:
     if path != ":memory:":
         Path(path).parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path, check_same_thread=False, timeout=30)
     conn.row_factory = sqlite3.Row
+    _ensure_schema(conn)
     return conn
 
 
 def init_db(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
+    conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
     conn.commit()

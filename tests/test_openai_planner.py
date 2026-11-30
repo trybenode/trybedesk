@@ -61,7 +61,7 @@ def make_server(fail_first=0, hostile=False):
                                        "function": {"name": name, "arguments": json.dumps(args)}}]}
             else:
                 msg = {"role": "assistant", "content": "Done."}
-            out = json.dumps({"choices": [{"message": msg}]}).encode()
+            out = json.dumps({"choices": [{"message": msg}], "usage": {"prompt_tokens": 100, "completion_tokens": 10}}).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
@@ -168,3 +168,12 @@ def test_without_one_at_a_time_requests_can_overlap(settings, trace):
     [t.join() for t in threads]
     srv.shutdown()
     assert state["max_inflight"] >= 2
+
+
+def test_token_usage_is_recorded_per_case(conn, settings, trace):
+    srv, state = make_server()
+    result = agent.handle(intake.from_webhook(DUP), conn, settings, trace, planner(srv))
+    srv.shutdown()
+    row = conn.execute("SELECT COUNT(*) n, SUM(input_tokens) i, SUM(output_tokens) o FROM usage WHERE complaint_id=?",
+                       (result["complaint_id"],)).fetchone()
+    assert row["n"] == 7 and row["i"] == 700 and row["o"] == 70

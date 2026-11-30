@@ -59,6 +59,9 @@ class AnthropicPlanner:
                 tools=Tools.specs(), messages=messages,
             )
             tools.check_kill()
+            usage = getattr(resp, "usage", None)
+            if usage is not None:
+                tools.record_usage(self.model, getattr(usage, "input_tokens", 0), getattr(usage, "output_tokens", 0))
             messages.append({"role": "assistant", "content": resp.content})
             if resp.stop_reason != "tool_use":
                 return

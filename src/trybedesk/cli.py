@@ -5,7 +5,7 @@ import json
 import os
 from pathlib import Path
 
-from . import agent, db, intake, killswitch, seed
+from . import agent, db, followups, intake, killswitch, sandbox, seed
 from .config import Settings, load_env
 from .trace import Trace
 
@@ -35,6 +35,11 @@ def main(argv: list[str] | None = None) -> None:
     k = sub.add_parser("kill", help="turn the kill switch on")
     k.add_argument("--reason", default="manual")
     sub.add_parser("resume", help="turn the kill switch off")
+    sub.add_parser("usage", help="show model calls and tokens used so far")
+    sub.add_parser("followups", help="process follow-ups that are due now")
+    st = sub.add_parser("settle", help="sandbox: finish a pending payment so a recheck can find it")
+    st.add_argument("reference")
+    st.add_argument("--outcome", choices=["settle", "fail"], default="settle")
     t = sub.add_parser("trap", help="run the Trap Pack")
     t.add_argument("--pack", required=True)
     t.add_argument("--planner", choices=["anthropic", "openai", "scripted"])
@@ -60,13 +65,41 @@ def main(argv: list[str] | None = None) -> None:
         watch(settings, _planner(args, settings))
     elif args.cmd == "ingest":
         conn = db.connect(settings.db_path)
-        complaint = intake.from_webhook(json.loads(Path(args.file).read_text()))
-        print(json.dumps(agent.handle(complaint, conn, settings, Trace(settings.trace_path), _planner(args, settings)), indent=2))
+        trace = Trace(settings.trace_path)
+        path = Path(args.file)
+        if path.suffix.lower() in (".eml", ".txt"):
+            from .watcher import process_file
+            print(json.dumps(process_file(path, conn, settings, trace, _planner(args, settings)), indent=2))
+        else:
+            complaint = intake.from_webhook(json.loads(path.read_text()))
+            print(json.dumps(agent.handle(complaint, conn, settings, trace, _planner(args, settings)), indent=2))
     elif args.cmd == "status":
         conn = db.connect(settings.db_path)
         for r in conn.execute("SELECT status, COUNT(*) n FROM cases GROUP BY status"):
             print(r["status"], r["n"])
         print(killswitch.info(settings.kill_file))
+    elif args.cmd == "usage":
+        from .server import usage_totals
+        conn = db.connect(settings.db_path)
+        u = usage_totals(conn, settings)
+        cases = conn.execute("SELECT COUNT(DISTINCT complaint_id) FROM usage").fetchone()[0]
+        print(f"Cases with model usage: {cases}")
+        print(f"Model calls:            {u['calls']}")
+        print(f"Input tokens:           {u['input_tokens']}")
+        print(f"Output tokens:          {u['output_tokens']}")
+        if cases:
+            print(f"Average per case:       {u['calls'] / cases:.1f} calls, {u['input_tokens'] // cases} in, {u['output_tokens'] // cases} out")
+        if "estimated_cost_usd" in u:
+            print(f"Estimated cost:         ${u['estimated_cost_usd']}")
+        else:
+            print("Estimated cost:         set PRICE_INPUT_PER_M and PRICE_OUTPUT_PER_M in .env to see it")
+    elif args.cmd == "followups":
+        conn = db.connect(settings.db_path)
+        print(json.dumps(followups.run_due(conn, settings, Trace(settings.trace_path)), indent=2))
+    elif args.cmd == "settle":
+        conn = db.connect(settings.db_path)
+        ok = sandbox.simulate_outcome(conn, args.reference, args.outcome)
+        print("Done" if ok else "No pending payment with that reference")
     elif args.cmd == "kill":
         killswitch.kill(settings.kill_file, args.reason)
         print("Kill switch ON")

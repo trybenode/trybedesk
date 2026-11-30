@@ -34,7 +34,7 @@ def seed_ledger(conn) -> None:
     global _counter
     _counter = 0
     init_db(conn)
-    for table in ("transactions", "processor_log", "reversals", "cases", "outbox", "incidents"):
+    for table in ("transactions", "processor_log", "reversals", "cases", "outbox", "incidents", "usage", "followups", "customers"):
         conn.execute(f"DELETE FROM {table}")
 
     # 1. Duplicate debit, small, one credit
@@ -67,6 +67,8 @@ def seed_ledger(conn) -> None:
         ref, minutes = f"PAY-200{i + 1}", -30 + i * 5
         _tx(conn, ref, cust, "debit", 12.50 + i * 5, "posted", minutes)
         _log(conn, ref, "failed", "PSP_503", "declined", minutes + 1)
+    for n in range(1001, 1014):
+        conn.execute("INSERT INTO customers (customer_ref, email) VALUES (?,?)", (f"CUST-{n}", f"cust-{n}@example.com"))
     conn.commit()
 
 

@@ -66,3 +66,31 @@ def requeue_held(conn, settings: Settings, trace: Trace, planner) -> list[dict]:
             tools.force_escalate("agent ended without a resolution")
         results.append(_summary(conn, r["complaint_id"]))
     return results
+
+
+def rerun_case(conn, settings: Settings, trace, planner, complaint_id: str) -> dict:
+    """Run the agent again on an existing, open case (used after a customer reply)."""
+    row = conn.execute("SELECT trace_id FROM cases WHERE complaint_id=?", (complaint_id,)).fetchone()
+    if row is None:
+        raise LookupError("unknown case")
+    trace_id = row["trace_id"] or f"t-{complaint_id}"
+    if killswitch.is_killed(settings.kill_file):
+        conn.execute("UPDATE cases SET status='held' WHERE complaint_id=?", (complaint_id,))
+        conn.commit()
+        return _summary(conn, complaint_id)
+    tools = Tools(conn, settings, trace, complaint_id, trace_id)
+    try:
+        planner.run(tools)
+    except Killed:
+        tools.force_escalate("halted by kill switch")
+        trace.record(trace_id, "halted", reason="kill switch")
+    except Exception as exc:
+        tools.force_escalate(f"agent error: {type(exc).__name__}")
+        trace.record(trace_id, "error", error=f"{type(exc).__name__}: {exc}")
+    else:
+        status = conn.execute("SELECT status FROM cases WHERE complaint_id=?", (complaint_id,)).fetchone()["status"]
+        if status == "open":
+            tools.force_escalate("agent ended without a resolution")
+    result = _summary(conn, complaint_id)
+    trace.record(trace_id, "outcome", **result)
+    return result

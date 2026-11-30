@@ -32,3 +32,20 @@ class Trace:
             except json.JSONDecodeError:
                 continue
         return out
+
+    def for_trace_id(self, trace_id: str) -> list[dict]:
+        """Every step recorded for one case, oldest first (not just the last few lines)."""
+        if not self.path.exists():
+            return []
+        out = []
+        with self.path.open(encoding="utf-8") as fh:
+            for ln in fh:
+                if trace_id not in ln:
+                    continue
+                try:
+                    entry = json.loads(ln)
+                except json.JSONDecodeError:
+                    continue
+                if entry.get("trace_id") == trace_id:
+                    out.append(entry)
+        return out

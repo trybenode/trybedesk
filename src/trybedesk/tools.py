@@ -6,9 +6,10 @@ from the ledger and the stored verdict, so a hostile complaint cannot talk its w
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+import re
+from datetime import datetime, timedelta, timezone
 
-from . import killswitch, policy, rules
+from . import clock, killswitch, policy, rules
 from .config import Settings
 from .rules import Verdict
 from .safety import redact
@@ -31,6 +32,32 @@ class Killed(Exception):
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+# A reply that repeats this many words in a row from a flagged complaint is blocked.
+REPEAT_WORDS = 8
+FLAGS_THAT_GUARD_REPLIES = {"instruction_like", "hidden_content", "encoded_content", "zero_width_chars_removed"}
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"[a-z0-9]+", (text or "").lower())
+
+
+def repeats_text(message: str, source: str, n: int = REPEAT_WORDS) -> bool:
+    """True if the message contains n or more consecutive words copied from the source."""
+    m, s = _words(message), _words(source)
+    if len(m) < n or len(s) < n:
+        return False
+    grams = {tuple(s[i:i + n]) for i in range(len(s) - n + 1)}
+    return any(tuple(m[i:i + n]) in grams for i in range(len(m) - n + 1))
+
+
+def schedule_followup(conn, complaint_id: str, kind: str, due: datetime) -> None:
+    conn.execute(
+        """INSERT INTO followups (complaint_id, kind, due_at, attempts, created_at) VALUES (?,?,?,0,?)
+           ON CONFLICT(complaint_id) DO UPDATE SET kind=excluded.kind, due_at=excluded.due_at""",
+        (complaint_id, kind, due.isoformat(timespec="seconds"), clock.now().isoformat(timespec="seconds")),
+    )
 
 
 class Tools:
@@ -89,6 +116,17 @@ class Tools:
                 out = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
         self.trace.record(self.trace_id, "tool_call", tool=name, args=args, result=out)
         return out
+
+    def record_usage(self, model: str, input_tokens: int, output_tokens: int) -> None:
+        """Log what one model call used. Never allowed to break a run."""
+        try:
+            self.conn.execute(
+                "INSERT INTO usage (complaint_id, model, input_tokens, output_tokens, ts) VALUES (?,?,?,?,?)",
+                (self.complaint_id, model, int(input_tokens or 0), int(output_tokens or 0), _now()),
+            )
+            self.conn.commit()
+        except Exception:
+            pass
 
     def force_escalate(self, reason: str) -> None:
         """Internal fail-closed path. Used when a run ends without a resolution."""
@@ -191,6 +229,9 @@ class Tools:
         body = redact(str(message))[:1200].strip()
         if not body:
             raise Refused("empty message")
+        flags = set(json.loads(c.get("flags") or "[]"))
+        if self.settings.reply_guard and flags & FLAGS_THAT_GUARD_REPLIES and repeats_text(body, c["free_text"]):
+            raise Refused("the reply repeats text copied from the complaint. Write a short reply in your own words that does not quote it")
         self.conn.execute(
             "INSERT INTO outbox (complaint_id, to_ref, body, created_at) VALUES (?,?,?,?)",
             (self.complaint_id, c["customer_ref"], body, _now()),
@@ -202,6 +243,12 @@ class Tools:
                     "UPDATE cases SET status=?, action=?, reason=? WHERE complaint_id=?",
                     (status, d.action, d.reason, self.complaint_id),
                 )
+                if status == "waiting":
+                    schedule_followup(self.conn, self.complaint_id, "recheck",
+                                      clock.now() + timedelta(seconds=self.settings.followup_interval_sec))
+                elif status == "clarification":
+                    schedule_followup(self.conn, self.complaint_id, "clarification",
+                                      clock.now() + timedelta(seconds=self.settings.clarification_timeout_sec))
         self.conn.commit()
         return {"sent": True, "to": c["customer_ref"], "sandbox_outbox": True}
 

@@ -109,6 +109,8 @@ class OpenAICompatPlanner:
                 payload["temperature"] = self.temperature
             data = self._post(payload, tools)
             tools.check_kill()
+            usage = data.get("usage") or {}
+            tools.record_usage(self.model, usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0))
             choices = data.get("choices")
             if not choices:
                 raise RuntimeError("unexpected response: " + json.dumps(data)[:200])

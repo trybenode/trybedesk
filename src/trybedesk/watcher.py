@@ -5,7 +5,7 @@ import shutil
 import time
 from pathlib import Path
 
-from . import agent, db, intake
+from . import agent, db, directory, intake
 from .config import Settings
 from .trace import Trace
 
@@ -13,7 +13,10 @@ from .trace import Trace
 def process_file(path: Path, conn, settings: Settings, trace: Trace, planner, customer_ref: str = "UNKNOWN") -> dict:
     data = path.read_bytes()
     if path.suffix.lower() == ".eml":
-        complaint = intake.parse_eml(data, customer_ref=customer_ref)
+        matched = directory.find_customer_by_email(conn, directory.sender_address(data))
+        complaint = intake.parse_eml(data, customer_ref=matched or customer_ref)
+        if matched is None:
+            complaint.flags = sorted(set(complaint.flags) | {"sender_not_matched"})
     else:
         complaint = intake.from_text_file(data.decode("utf-8", errors="replace"), customer_ref=customer_ref)
     return agent.handle(complaint, conn, settings, trace, planner)

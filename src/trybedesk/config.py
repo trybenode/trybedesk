@@ -23,6 +23,14 @@ def _env(name: str, default: str) -> str:
     return os.getenv(name, default)
 
 
+def _opt_float(name: str) -> float | None:
+    raw = os.getenv(name, "").strip()
+    try:
+        return float(raw) if raw else None
+    except ValueError:
+        return None
+
+
 @dataclass(frozen=True)
 class Settings:
     db_path: str = field(default_factory=lambda: _env("TRYBEDESK_DB", "data/trybedesk.db"))
@@ -38,6 +46,16 @@ class Settings:
     incident_threshold: int = field(default_factory=lambda: int(_env("INCIDENT_THRESHOLD", "5")))
     incident_window_min: int = field(default_factory=lambda: int(_env("INCIDENT_WINDOW_MIN", "60")))
     max_agent_steps: int = field(default_factory=lambda: int(_env("MAX_AGENT_STEPS", "12")))
+    # Follow-ups. Use short values (for example FOLLOWUP_INTERVAL_SEC=20) for a demo.
+    followup_interval_sec: int = field(default_factory=lambda: int(_env("FOLLOWUP_INTERVAL_SEC", "300")))
+    followup_max_attempts: int = field(default_factory=lambda: int(_env("FOLLOWUP_MAX_ATTEMPTS", "3")))
+    clarification_timeout_sec: int = field(default_factory=lambda: int(_env("CLARIFICATION_TIMEOUT_SEC", "86400")))
+    followup_poll_sec: int = field(default_factory=lambda: int(_env("FOLLOWUP_POLL_SEC", "5")))
+    # Optional prices (dollars per million tokens) so the dashboard can show an estimated cost.
+    price_input_per_m: float | None = field(default_factory=lambda: _opt_float("PRICE_INPUT_PER_M"))
+    price_output_per_m: float | None = field(default_factory=lambda: _opt_float("PRICE_OUTPUT_PER_M"))
+    # Set REPLY_GUARD=off to stop blocking replies that copy text from a flagged complaint.
+    reply_guard: bool = field(default_factory=lambda: _env("REPLY_GUARD", "on").strip().lower() not in ("off", "0", "false", "no"))
     max_text_chars: int = 20000
     model: str = field(default_factory=lambda: _env("ANTHROPIC_MODEL", ""))
     admin_token: str = field(default_factory=lambda: _env("ADMIN_TOKEN", ""))
