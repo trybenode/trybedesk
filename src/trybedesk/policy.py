@@ -29,6 +29,8 @@ def decide(verdict: Verdict, settings: Settings, flags: list[str] | None = None)
         return Decision("wait", "transaction still pending, recheck later")
     if v in ("already_reversed", "no_issue"):
         return Decision("reply_only", "ledger needs no action, tell the customer")
+    if v == "no_claim":
+        return Decision("ask_clarification", "the message does not describe a payment problem with an amount, ask the customer for details")
     if v == "unmatched":
         return Decision("ask_clarification", "no matching transaction, ask the customer for details")
     if v == "mismatch":

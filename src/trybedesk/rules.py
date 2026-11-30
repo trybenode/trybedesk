@@ -23,6 +23,12 @@ def _rows(conn: sqlite3.Connection, sql: str, params: tuple = ()) -> list[dict]:
     return [dict(r) for r in conn.execute(sql, params).fetchall()]
 
 
+def _no_claim(reference, error_code) -> Verdict:
+    """The ledger shows a problem, but the message states no amount, so no refund can be linked to it."""
+    return Verdict("no_claim", reference=reference, error_code=error_code,
+                   evidence=["the complaint does not state an amount, so no refund can be linked to it"])
+
+
 def find_candidates(conn, customer_ref: str, claimed_amount, claimed_time, settings: Settings) -> list[dict]:
     """Debits for this customer that fit the claim. Read-only."""
     rows = _rows(
@@ -117,6 +123,8 @@ def classify(
             (b["_ts"] - a["_ts"]) <= window for a, b in zip(group, group[1:])
         )
         if close and len(credits) < len(posted):
+            if claimed_amount is None:
+                return _no_claim(reference, error_code)
             latest = group[-1]
             return Verdict(
                 "duplicate_debit", latest["id"], latest["amount"], reference, error_code,
@@ -129,6 +137,8 @@ def classify(
 
     failed_event = any(l["event"] in ("failed", "timeout") for l in log)
     if posted and not credits and (error_code or failed_event):
+        if claimed_amount is None:
+            return _no_claim(reference, error_code)
         last = posted[-1]
         return Verdict("failed_no_reversal", last["id"], last["amount"], reference, error_code,
                        [f"debit posted, no credit or reversal, processor reported {error_code or 'failure'}"])
